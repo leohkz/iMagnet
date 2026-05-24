@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>iMagnet - Torrent to Magnet Converter</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M30 20V60C30 72.0457 39.9543 82 52 82H54C66.0457 82 76 72.0457 76 60V20' stroke='%23EF4444' stroke-width='12' stroke-linecap='round' fill='none'/%3E%3Cpath d='M30 20C30 14.4772 26.0899 10 22 10C17.9101 10 14 14.4772 14 20V60' stroke='white' stroke-width='12' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap');
+body {
+  font-family: 'Inter', 'Helvetica Neue', sans-serif;
+  background-color: #0f172a;
+  background-image:
+    radial-gradient(at 0% 0%, hsla(253,16%,7%,1) 0, transparent 50%),
+    radial-gradient(at 50% 0%, hsla(225,39%,30%,1) 0, transparent 50%),
+    radial-gradient(at 100% 0%, hsla(339,49%,30%,1) 0, transparent 50%);
+  color: #e2e8f0;
+  min-height: 100vh;
+}
+.font-mono { font-family: 'JetBrains Mono', 'Fira Code', monospace; }
+.glass-panel {
+  background: rgba(30, 41, 59, 0.6);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+}
+.drop-zone {
+  background-image: url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='16' ry='16' stroke='%23475569FF' stroke-width='2' stroke-dasharray='12%2c 12' stroke-dashoffset='0' stroke-linecap='square'/%3e%3c/svg%3e");
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.drop-zone.drag-over {
+  background-color: rgba(59, 130, 246, 0.1);
+  background-image: url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='16' ry='16' stroke='%233B82F6FF' stroke-width='3' stroke-dasharray='12%2c 12' stroke-dashoffset='0' stroke-linecap='square'/%3e%3c/svg%3e");
+  transform: scale(1.01);
+}
+.fade-in-up {
+  animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  opacity: 0;
+  transform: translateY(20px);
+}
+@keyframes fadeInUp { to { opacity: 1; transform: translateY(0); } }
+.blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.4;
+  z-index: -1;
+}
+.batch-item {
+  animation: slideIn 0.4s ease-out forwards;
+  opacity: 0;
+  transform: translateX(-20px);
+}
+@keyframes slideIn { to { opacity: 1; transform: translateX(0); } }
+.batch-item:nth-child(1) { animation-delay: 0.05s; }
+.batch-item:nth-child(2) { animation-delay: 0.1s; }
+.batch-item:nth-child(3) { animation-delay: 0.15s; }
+.batch-item:nth-child(4) { animation-delay: 0.2s; }
+.batch-item:nth-child(5) { animation-delay: 0.25s; }
+.batch-item:nth-child(n+6) { animation-delay: 0.3s; }
+.batch-scroll::-webkit-scrollbar { width: 6px; }
+.batch-scroll::-webkit-scrollbar-track { background: rgba(15,23,42,0.5); border-radius: 3px; }
+.batch-scroll::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+.batch-scroll::-webkit-scrollbar-thumb:hover { background: #64748b; }
+/* Lang switcher */
+.lang-btn { transition: all 0.2s; }
+.lang-btn.active { background: rgba(59,130,246,0.3); color: #93c5fd; border-color: rgba(59,130,246,0.5); }
+</style>
+</head>
+<body class="flex flex-col items-center justify-center p-4 md:p-8 relative">
+
+<!-- Background Effects -->
+<div class="fixed inset-0 overflow-hidden pointer-events-none">
+  <div class="blob bg-blue-600 w-96 h-96 top-0 left-1/4 mix-blend-screen animate-pulse"></div>
+  <div class="blob bg-purple-600 w-96 h-96 top-1/3 right-1/4 mix-blend-screen animate-pulse" style="animation-delay:2s"></div>
+  <div class="blob bg-pink-600 w-80 h-80 bottom-0 left-1/3 mix-blend-screen animate-pulse" style="animation-delay:4s"></div>
+</div>
+
+<!-- Language Switcher -->
+<div class="fixed top-4 right-4 z-50 flex gap-1 glass-panel rounded-xl p-1">
+  <button class="lang-btn active px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 border border-transparent" data-lang="en">EN</button>
+  <button class="lang-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 border border-transparent" data-lang="zh-TW">繁體</button>
+  <button class="lang-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 border border-transparent" data-lang="zh-CN">简体</button>
+</div>
+
+<main class="w-full max-w-4xl flex flex-col gap-8 z-10">
+
+  <!-- Header -->
+  <header class="text-center space-y-4">
+    <div class="inline-flex items-center justify-center p-4 rounded-2xl glass-panel mb-4 mx-auto">
+      <svg class="w-12 h-12" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M30 20V60C30 72.0457 39.9543 82 52 82H54C66.0457 82 76 72.0457 76 60V20" stroke="#EF4444" stroke-width="12" stroke-linecap="round" fill="none"/>
+        <path d="M30 20C30 14.4772 26.0899 10 22 10C17.9101 10 14 14.4772 14 20V60" stroke="white" stroke-width="12" stroke-linecap="round" fill="none"/>
+        <path d="M76 20C76 14.4772 72.0899 10 68 10C63.9101 10 60 14.4772 60 20V60" stroke="white" stroke-width="12" stroke-linecap="round" fill="none"/>
+      </svg>
+      <div class="ml-4 text-left">
+        <h1 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-400">iMagnet</h1>
+        <p class="text-xs text-slate-400 tracking-wider uppercase">Torrent → Magnet</p>
+      </div>
+    </div>
+    <p class="text-slate-300 max-w-xl mx-auto leading-relaxed" data-i18n="desc"></p>
+  </header>
+
+  <!-- Upload Area -->
+  <div id="drop-zone" class="drop-zone rounded-2xl p-8 md:p-12 text-center cursor-pointer group relative select-none">
+    <input type="file" id="file-input" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20" accept=".torrent" multiple>
+    <div class="relative z-10 pointer-events-none flex flex-col items-center gap-4">
+      <div class="p-4 bg-slate-800/50 rounded-full border border-slate-700 group-hover:border-blue-500 group-hover:bg-slate-800 transition-all">
+        <svg class="w-8 h-8 text-slate-300 group-hover:text-blue-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+        </svg>
+      </div>
+      <div>
+        <p class="text-lg font-semibold text-white mb-1" data-i18n="dropTitle"></p>
+        <p class="text-sm text-slate-400" data-i18n="dropSub"></p>
+      </div>
+      <div class="flex items-center gap-2 mt-2 px-3 py-1.5 bg-slate-800/80 rounded-full border border-slate-700">
+        <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
+        <span class="text-xs text-slate-300" data-i18n="batchSupport"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Processing Progress -->
+  <div id="progress-area" class="hidden flex-col gap-3">
+    <div class="flex items-center justify-between text-sm">
+      <span class="text-slate-300" data-i18n="processing"></span>
+      <span id="progress-text" class="text-blue-400 font-mono">0/0</span>
+    </div>
+    <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+      <div id="progress-bar" class="h-full bg-gradient-to-r from-blue-500 to-purple-500 transition-all duration-300 rounded-full" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!-- Batch Actions -->
+  <div id="batch-actions" class="hidden flex-col md:flex-row gap-3 items-center justify-between fade-in-up">
+    <div class="text-sm text-slate-400">
+      <span data-i18n="total"></span>: <span id="total-count" class="text-white font-bold">0</span>&nbsp;
+      <span data-i18n="success"></span>: <span id="success-count" class="text-green-400 font-bold">0</span>
+      <span id="fail-count" class="text-red-400 hidden">&nbsp;<span data-i18n="fail"></span>: <span id="fail-num" class="font-bold">0</span></span>
+    </div>
+    <div class="flex gap-3">
+      <button id="copy-all-btn" class="px-5 py-2.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg font-medium transition-all shadow-lg shadow-purple-900/50 active:scale-95 flex items-center gap-2 text-sm">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+        <span data-i18n="copyAll"></span>
+      </button>
+      <button id="clear-all-btn" class="px-5 py-2.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg font-medium transition-all active:scale-95 flex items-center gap-2 text-sm">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+        <span data-i18n="clearAll"></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Batch Results List -->
+  <div id="batch-results" class="hidden flex-col gap-3 max-h-[60vh] overflow-y-auto batch-scroll"></div>
+
+  <!-- Error Message -->
+  <div id="error-msg" class="hidden glass-panel bg-red-900/20 border-red-500/30 px-5 py-4 rounded-xl text-sm flex items-start gap-3 text-red-200">
+    <svg class="w-5 h-5 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+    <div>
+      <strong class="block mb-1" data-i18n="errorTitle"></strong>
+      <span id="error-text" class="opacity-90"></span>
+    </div>
+  </div>
+
+</main>
+
+<footer class="mt-12 mb-6 text-center w-full text-slate-600 text-xs z-10">
+  <p>iMagnet &bull; Client-side Only &bull; Zero Upload &bull; <a href="https://github.com/leohkz/iMagnet" class="hover:text-slate-400 transition-colors">GitHub</a></p>
+</footer>
+
+<script>
+// ==========================================
+// i18n Translations
+// ==========================================
+const i18n = {
+  en: {
+    desc: 'Pure local parsing — convert <code class="bg-slate-800 px-1 py-0.5 rounded text-blue-300 text-xs">.torrent</code> files to magnet links. Batch drag & drop supported. Files are never uploaded.',
+    dropTitle: 'Click or drag & drop to upload',
+    dropSub: 'Supports multiple .torrent files — 100% browser-side parsing',
+    batchSupport: 'Batch processing supported',
+    processing: 'Processing',
+    total: 'Total',
+    success: 'Success',
+    fail: 'Failed',
+    copyAll: 'Copy All Links',
+    clearAll: 'Clear List',
+    copyBtn: 'Copy',
+    openBtn: 'Open',
+    errorTitle: 'Parse Error',
+    errorBadFile: 'Please select .torrent files only.',
+    copied: 'Copied!',
+    copiedAll: 'All Copied!',
+    files: 'files',
+  },
+  'zh-TW': {
+    desc: '純本地安全解析，將 <code class="bg-slate-800 px-1 py-0.5 rounded text-blue-300 text-xs">.torrent</code> 檔案轉換為磁力鏈接。支援批量拖曳，檔案不會被上傳。',
+    dropTitle: '點擊或拖曳上傳',
+    dropSub: '支援批量選擇多個 .torrent 檔案，100% 瀏覽器本地解析',
+    batchSupport: '支援多檔案批量處理',
+    processing: '處理進度',
+    total: '共',
+    success: '成功',
+    fail: '失敗',
+    copyAll: '複製全部鏈接',
+    clearAll: '清空列表',
+    copyBtn: '複製',
+    openBtn: '開啟',
+    errorTitle: '解析出錯',
+    errorBadFile: '請選擇 .torrent 格式的檔案',
+    copied: '已複製！',
+    copiedAll: '已全部複製！',
+    files: '個檔案',
+  },
+  'zh-CN': {
+    desc: '纯本地安全解析，将 <code class="bg-slate-800 px-1 py-0.5 rounded text-blue-300 text-xs">.torrent</code> 文件转换为磁力链接。支持批量拖拽，文件不会被上传。',
+    dropTitle: '点击或拖拽上传',
+    dropSub: '支持批量选择多个 .torrent 文件，100% 浏览器本地解析',
+    batchSupport: '支持多文件批量处理',
+    processing: '处理进度',
+    total: '共',
+    success: '成功',
+    fail: '失败',
+    copyAll: '复制全部链接',
+    clearAll: '清空列表',
+    copyBtn: '复制',
+    openBtn: '打开',
+    errorTitle: '解析出错',
+    errorBadFile: '请选择 .torrent 格式的文件',
+    copied: '已复制！',
+    copiedAll: '已全部复制！',
+    files: '个文件',
+  }
+};
+
+let currentLang = 'en';
+
+function t(key) {
+  return (i18n[currentLang] || i18n['en'])[key] || key;
+}
+
+function applyLang(lang) {
+  currentLang = lang;
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.dataset.i18n;
+    el.innerHTML = t(key);
+  });
+  document.querySelectorAll('.lang-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.lang === lang);
+  });
+}
+
+document.querySelectorAll('.lang-btn').forEach(btn => {
+  btn.addEventListener('click', () => applyLang(btn.dataset.lang));
+});
+
+// Auto-detect language
+(function() {
+  const nav = navigator.language || 'en';
+  if (nav.startsWith('zh-TW') || nav.startsWith('zh-HK') || nav === 'zh-Hant') {
+    applyLang('zh-TW');
+  } else if (nav.startsWith('zh')) {
+    applyLang('zh-CN');
+  } else {
+    applyLang('en');
+  }
+})();
+
+// ==========================================
+// Bencode Decoder
+// ==========================================
+class BencodeDecoder {
+  constructor(data) {
+    this.data = new Uint8Array(data);
+    this.pos = 0;
+  }
+  decode() {
+    const char = this.data[this.pos];
+    if (char === 0x69) return this.decodeInteger();
+    if (char === 0x6c) return this.decodeList();
+    if (char === 0x64) return this.decodeDictionary();
+    if (this.isDigit(char)) return this.decodeString();
+    throw new Error(`Invalid bencode at pos ${this.pos}: ${char}`);
+  }
+  isDigit(b) { return b >= 0x30 && b <= 0x39; }
+  decodeString() {
+    let lenStr = '';
+    while (this.data[this.pos] !== 0x3A) { lenStr += String.fromCharCode(this.data[this.pos]); this.pos++; }
+    this.pos++;
+    const len = parseInt(lenStr, 10);
+    const str = this.data.slice(this.pos, this.pos + len);
+    this.pos += len;
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(str); } catch { return str; }
+  }
+  decodeInteger() {
+    this.pos++;
+    let numStr = '';
+    while (this.data[this.pos] !== 0x65) { numStr += String.fromCharCode(this.data[this.pos]); this.pos++; }
+    this.pos++;
+    return parseInt(numStr, 10);
+  }
+  decodeList() {
+    this.pos++;
+    const list = [];
+    while (this.data[this.pos] !== 0x65) list.push(this.decode());
+    this.pos++;
+    return list;
+  }
+  decodeDictionary() {
+    this.pos++;
+    const dict = {};
+    while (this.data[this.pos] !== 0x65) {
+      const key = this.decode();
+      const value = this.decode();
+      if (typeof key === 'string') dict[key] = value;
+    }
+    this.pos++;
+    return dict;
+  }
+}
+
+async function getInfoHash(data) {
+  const str = new TextDecoder('ascii').decode(data);
+  const infoIndex = str.indexOf('4:info');
+  if (infoIndex === -1) throw new Error("Missing 'info' key");
+  const infoStart = infoIndex + 6;
+  let depth = 0, i = infoStart;
+  while (i < data.length) {
+    const char = data[i];
+    if (char === 0x64 || char === 0x6C) { depth++; i++; }
+    else if (char === 0x69) { while (i < data.length && data[i] !== 0x65) i++; i++; }
+    else if (char >= 0x30 && char <= 0x39) {
+      let lenStr = '';
+      while (data[i] !== 0x3A) { lenStr += String.fromCharCode(data[i]); i++; }
+      i++;
+      i += parseInt(lenStr, 10);
+    } else if (char === 0x65) { i++; if (depth === 1) break; depth--; }
+    else throw new Error('Malformed bencode');
+  }
+  const hashBuffer = await crypto.subtle.digest('SHA-1', data.slice(infoStart, i));
+  return Array.from(new Uint8Array(hashBuffer));
+}
+
+async function processTorrent(data) {
+  const decoder = new BencodeDecoder(data);
+  const torrent = decoder.decode();
+  if (typeof torrent !== 'object' || torrent === null) throw new Error('Invalid torrent data');
+  const infoHashArray = await getInfoHash(data);
+  const infoHashHex = infoHashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  const params = new URLSearchParams();
+  params.append('xt', `urn:btih:${infoHashHex}`);
+  if (torrent.announce) {
+    if (Array.isArray(torrent.announce)) torrent.announce.forEach(u => { if (typeof u === 'string') params.append('tr', u); });
+    else if (typeof torrent.announce === 'string') params.append('tr', torrent.announce);
+  }
+  const info = torrent.info || {};
+  let name = info.name || 'Unknown';
+  if (name instanceof Uint8Array) name = new TextDecoder().decode(name);
+  params.append('dn', name);
+  let length = 0;
+  if (info.files && Array.isArray(info.files)) info.files.forEach(f => { length += (f.length || 0); });
+  else if (info.length) length = info.length;
+  return { name, infoHash: infoHashHex, magnetURI: `magnet:?${params.toString()}`, length, files: info.files ? info.files.length : 1 };
+}
+
+// ==========================================
+// UI Logic
+// ==========================================
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const progressArea = document.getElementById('progress-area');
+const progressBar = document.getElementById('progress-bar');
+const progressText = document.getElementById('progress-text');
+const batchResults = document.getElementById('batch-results');
+const batchActions = document.getElementById('batch-actions');
+const totalCountEl = document.getElementById('total-count');
+const successCountEl = document.getElementById('success-count');
+const failCountEl = document.getElementById('fail-count');
+const failNumEl = document.getElementById('fail-num');
+const errorMsg = document.getElementById('error-msg');
+let batchResultsData = [];
+
+['dragenter','dragover','dragleave','drop'].forEach(e => {
+  document.body.addEventListener(e, ev => { ev.preventDefault(); ev.stopPropagation(); }, false);
+});
+['dragenter','dragover'].forEach(e => dropZone.addEventListener(e, () => dropZone.classList.add('drag-over'), false));
+['dragleave','drop'].forEach(e => dropZone.addEventListener(e, () => dropZone.classList.remove('drag-over'), false));
+dropZone.addEventListener('drop', e => { if (e.dataTransfer?.files) handleFiles(e.dataTransfer.files); }, false);
+fileInput.addEventListener('change', e => handleFiles(e.target.files), false);
+
+async function handleFiles(files) {
+  if (!files || files.length === 0) return;
+  batchResultsData = [];
+  batchResults.innerHTML = '';
+  batchResults.classList.remove('hidden');
+  batchActions.classList.add('hidden');
+  errorMsg.classList.add('hidden');
+  const validFiles = Array.from(files).filter(f => f.name.endsWith('.torrent'));
+  if (validFiles.length === 0) { showError(t('errorBadFile')); return; }
+  progressArea.classList.remove('hidden');
+  progressArea.classList.add('flex');
+  const total = validFiles.length;
+  let processed = 0, successCount = 0, failCount = 0;
+  function updateProgress() {
+    progressBar.style.width = `${Math.round((processed / total) * 100)}%`;
+    progressText.textContent = `${processed}/${total}`;
+    totalCountEl.textContent = total;
+    successCountEl.textContent = successCount;
+    if (failCount > 0) { failCountEl.classList.remove('hidden'); failNumEl.textContent = failCount; }
+    else failCountEl.classList.add('hidden');
+  }
+  updateProgress();
+  await Promise.all(validFiles.map(async (file, index) => {
+    try {
+      const buffer = await file.arrayBuffer();
+      const result = await processTorrent(new Uint8Array(buffer));
+      processed++; successCount++;
+      const item = { id: `${Date.now()}_${index}`, name: result.name, infoHash: result.infoHash, magnetURI: result.magnetURI, length: result.length, files: result.files, fileName: file.name };
+      batchResultsData.push(item);
+      addResultToList(item);
+    } catch (err) {
+      processed++; failCount++;
+      const item = { id: `${Date.now()}_${index}`, name: file.name, error: err.message || 'Parse failed' };
+      batchResultsData.push(item);
+      addErrorToList(item);
+    }
+    updateProgress();
+  }));
+  progressArea.classList.add('hidden');
+  progressArea.classList.remove('flex');
+  batchActions.classList.remove('hidden');
+  batchActions.classList.add('flex');
+}
+
+function addResultToList(item) {
+  const div = document.createElement('div');
+  div.className = 'batch-item glass-panel rounded-lg p-4 border-l-4 border-l-green-500';
+  div.dataset.id = item.id;
+  div.innerHTML = `
+    <div class="flex items-start justify-between gap-3">
+      <div class="flex-1 min-w-0">
+        <h4 class="text-white font-medium text-sm break-words mb-1">${escapeHtml(item.name)}</h4>
+        <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+          <span class="bg-slate-800 px-2 py-0.5 rounded">${formatBytes(item.length)}</span>
+          <span class="bg-slate-800 px-2 py-0.5 rounded">${item.files} ${t('files')}</span>
+          <span class="font-mono text-slate-500">${item.infoHash.substring(0,16)}...</span>
+        </div>
+      </div>
+      <div class="flex gap-2 shrink-0">
+        <button onclick="copyItemMagnet('${item.id}')" class="p-2 bg-blue-600/20 hover:bg-blue-600/40 text-blue-400 rounded-lg transition-colors" title="${t('copyBtn')}">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+        </button>
+        <button onclick="openMagnet('${item.id}')" class="p-2 bg-purple-600/20 hover:bg-purple-600/40 text-purple-400 rounded-lg transition-colors" title="${t('openBtn')}">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+        </button>
+      </div>
+    </div>`;
+  batchResults.appendChild(div);
+}
+
+function addErrorToList(item) {
+  const div = document.createElement('div');
+  div.className = 'batch-item glass-panel rounded-lg p-4 border-l-4 border-l-red-500 opacity-70';
+  div.dataset.id = item.id;
+  div.innerHTML = `
+    <div class="flex items-center justify-between gap-3">
+      <div class="flex-1 min-w-0">
+        <h4 class="text-slate-300 font-medium text-sm break-words">${escapeHtml(item.name)}</h4>
+        <p class="text-red-400 text-xs mt-1">${escapeHtml(item.error)}</p>
+      </div>
+      <svg class="w-5 h-5 text-red-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+    </div>`;
+  batchResults.appendChild(div);
+}
+
+function escapeHtml(text) { const d = document.createElement('div'); d.textContent = text; return d.innerHTML; }
+function formatBytes(bytes, dm = 2) {
+  if (!+bytes) return '0 Bytes';
+  const k = 1024, sizes = ['Bytes','KB','MB','GB','TB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+}
+
+window.copyItemMagnet = function(id) {
+  const item = batchResultsData.find(d => d.id === id);
+  if (!item?.magnetURI) return;
+  navigator.clipboard.writeText(item.magnetURI).then(() => {
+    const btn = document.querySelector(`[data-id="${id}"] button[onclick^="copyItemMagnet"]`);
+    if (btn) {
+      const orig = btn.innerHTML;
+      btn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>`;
+      btn.classList.replace('text-blue-400','text-green-400');
+      setTimeout(() => { btn.innerHTML = orig; btn.classList.replace('text-green-400','text-blue-400'); }, 1500);
+    }
+  });
+};
+
+window.openMagnet = function(id) {
+  const item = batchResultsData.find(d => d.id === id);
+  if (item?.magnetURI) window.open(item.magnetURI, '_blank');
+};
+
+document.getElementById('copy-all-btn').addEventListener('click', () => {
+  const magnets = batchResultsData.filter(d => d.magnetURI).map(d => d.magnetURI).join('\n');
+  if (!magnets) return;
+  navigator.clipboard.writeText(magnets).then(() => {
+    const btn = document.getElementById('copy-all-btn');
+    const orig = btn.innerHTML;
+    btn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg><span>${t('copiedAll')}</span>`;
+    btn.classList.replace('bg-purple-600','bg-green-600');
+    btn.classList.replace('hover:bg-purple-500','hover:bg-green-500');
+    setTimeout(() => {
+      btn.innerHTML = orig;
+      btn.classList.replace('bg-green-600','bg-purple-600');
+      btn.classList.replace('hover:bg-green-500','hover:bg-purple-500');
+    }, 2000);
+  });
+});
+
+document.getElementById('clear-all-btn').addEventListener('click', () => {
+  batchResultsData = [];
+  batchResults.innerHTML = '';
+  batchResults.classList.add('hidden');
+  batchActions.classList.add('hidden');
+  fileInput.value = '';
+});
+
+function showError(msg) {
+  errorMsg.classList.remove('hidden');
+  document.getElementById('error-text').textContent = msg;
+}
+</script>
+</body>
+</html>
